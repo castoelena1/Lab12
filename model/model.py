@@ -75,4 +75,61 @@ class Model:
         return minori, maggiori
 
     """Implementare la parte di ricerca del cammino minimo"""
-    # TODO
+
+    def get_cammino_minimo_nx(self, soglia):
+
+        edges_validi = [(u,v) for u,v, d in self.G.edges(data=True) if d['weight'] > soglia]
+        if not edges_validi:
+            return []
+
+        sub_G = self.G.edge_subgraph(edges_validi).copy()
+        nodes = list(sub_G.nodes)
+        if len(nodes) < 2:
+            return []
+
+        best_edges = []
+        best_cost = float('inf')
+
+        for source in nodes:
+            lengths, paths = nx.single_source_dijkstra(sub_G, source, weight='weight')
+            for distance, cost in lengths.items():
+                if source.id >= distance.id and cost >= best_cost:
+                    continue
+                path_nodes = paths.get(distance)
+                if not path_nodes or len(path_nodes) < 3:
+                    continue
+
+                edges_list = []
+                for u, v in zip(path_nodes, path_nodes[1:]):
+                    attr = sub_G.get_edge_data(u, v) or self.G.get_edge_data(u, v)
+                    edges_list.append((u, v, attr))
+                best_cost = cost
+                best_edges = edges_list
+
+        return best_edges
+
+    def get_cammino_minimo_ricorsivo(self, soglia):
+        self.best_path = []
+        self.best_cost = float('inf')
+
+        for nodo_partenza in self.G.nodes():
+            self._ricorsione([nodo_partenza], 0.0, soglia)
+
+        return self.best_path, self.best_cost
+
+    def _ricorsione(self, parziale, costo_attuale, soglia):
+
+        if len(parziale) >= 3 and costo_attuale < self.best_cost:
+            self.best_cost = costo_attuale
+            self.best_path = parziale.copy()
+
+        ultimo_nodo = parziale[-1]
+
+        for vicino in self.G.neighbors(ultimo_nodo):
+            peso_arco = self.G[ultimo_nodo][vicino]['weight']
+
+            if (peso_arco > soglia and vicino not in parziale
+                and (costo_attuale + peso_arco) < self.best_cost):
+                parziale.append(vicino)
+                self._ricorsione(parziale, costo_attuale + peso_arco, soglia)
+                parziale.pop()
